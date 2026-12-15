@@ -1,13 +1,10 @@
--- ==========================================
--- 1. TRIGGERLAR (En az 3 Trigger)
--- ==========================================
+-- trigger tanimlari
 
 DROP TRIGGER IF EXISTS trg_rezervasyon_cakisma_engelle;
 DROP TRIGGER IF EXISTS trg_konaklama_durum_guncelle;
 DROP TRIGGER IF EXISTS trg_rezervasyon_log;
 DROP TRIGGER IF EXISTS trg_odeme_log;
 
--- Trigger 1: Ayni oda icin cakisan tarihlerde rezervasyon yapilmasini engeller
 CREATE TRIGGER trg_rezervasyon_cakisma_engelle
 BEFORE INSERT ON rezervasyon
 FOR EACH ROW
@@ -25,7 +22,6 @@ BEGIN
     END IF;
 END;
 
--- Trigger 2: Check-in yapildiginda odayi 'dolu', check-out yapildiginda 'temizlikte' yapar
 CREATE TRIGGER trg_konaklama_durum_guncelle
 AFTER UPDATE ON konaklama
 FOR EACH ROW
@@ -42,7 +38,6 @@ BEGIN
     END IF;
 END;
 
--- Trigger 3a: Rezervasyon degisikliklerini islem_log tablosuna yazar
 CREATE TRIGGER trg_rezervasyon_log
 AFTER INSERT ON rezervasyon
 FOR EACH ROW
@@ -51,7 +46,6 @@ BEGIN
     VALUES ('rezervasyon', 'INSERT', NEW.id, CONCAT('Yeni rezervasyon olusturuldu. Oda ID: ', NEW.oda_id, ', Durum: ', NEW.durum), NOW());
 END;
 
--- Trigger 3b: Odeme islemlerini islem_log tablosuna yazar
 CREATE TRIGGER trg_odeme_log
 AFTER INSERT ON odeme
 FOR EACH ROW
@@ -60,16 +54,12 @@ BEGIN
     VALUES ('odeme', 'INSERT', NEW.id, CONCAT('Odeme alindi. Tutar: ', NEW.tutar, ' TL, Tur: ', NEW.odeme_turu), NOW());
 END;
 
-
--- ==========================================
--- 2. STORED PROCEDURE'LAR (En az 3 SP)
--- ==========================================
+-- stored procedure tanimlari
 
 DROP PROCEDURE IF EXISTS sp_bos_odalari_getir;
 DROP PROCEDURE IF EXISTS sp_konaklama_toplam_tutar;
 DROP PROCEDURE IF EXISTS sp_aylik_doluluk_ve_gelir;
 
--- SP 1: Tarih araligi ve oda tipine gore bos odalari listeler
 CREATE PROCEDURE sp_bos_odalari_getir(
     IN p_giris_tarihi DATE,
     IN p_cikis_tarihi DATE,
@@ -88,7 +78,6 @@ BEGIN
       );
 END;
 
--- SP 2: Konaklama toplam tutarini (sezon/temel oda fiyati + ek hizmetler) hesaplar
 CREATE PROCEDURE sp_konaklama_toplam_tutar(
     IN p_konaklama_id BIGINT
 )
@@ -124,7 +113,6 @@ BEGIN
         (v_oda_tutari + v_hizmet_tutari) AS toplam_tutar;
 END;
 
--- SP 3: Aylik doluluk orani ve gelir raporu
 CREATE PROCEDURE sp_aylik_doluluk_ve_gelir(
     IN p_yil INT,
     IN p_ay INT
@@ -146,21 +134,20 @@ BEGIN
       AND r.durum != 'iptal';
 END;
 
+-- view tanimlari
 
--- ==========================================
--- 3. VIEW'LAR (En az 2 View)
--- ==========================================
-
--- View 1: Bugun giris ve cikis yapacak misafirler
 CREATE OR REPLACE VIEW vw_bugun_giris_cikis AS
 SELECT 
     r.id AS rezervasyon_id,
+    r.oda_id,
     m.ad,
     m.soyad,
     m.telefon,
     o.oda_numarasi,
     r.giris_tarihi,
     r.cikis_tarihi,
+    r.kisi_sayisi,
+    r.durum,
     CASE 
         WHEN r.giris_tarihi = CURDATE() THEN 'Giris Yapacak'
         WHEN r.cikis_tarihi = CURDATE() THEN 'Cikis Yapacak'
@@ -171,7 +158,6 @@ INNER JOIN oda o ON r.oda_id = o.id
 WHERE (r.giris_tarihi = CURDATE() OR r.cikis_tarihi = CURDATE())
   AND r.durum != 'iptal';
 
--- View 2: Oda bazinda guncel durum ve son temizlik tarihi
 CREATE OR REPLACE VIEW vw_oda_durum_temizlik AS
 SELECT 
     o.id AS oda_id,
@@ -184,3 +170,8 @@ FROM oda o
 INNER JOIN oda_tipi ot ON o.oda_tipi_id = ot.id
 LEFT JOIN temizlik_kaydi tk ON o.id = tk.oda_id
 GROUP BY o.id, o.oda_numarasi, o.kat, ot.tip_adi, o.durum;
+
+-- performans indeksleri
+
+CREATE INDEX idx_rez_oda_tarih ON rezervasyon (oda_id, giris_tarihi, cikis_tarihi);
+CREATE INDEX idx_odeme_tarih ON odeme (tarih);
