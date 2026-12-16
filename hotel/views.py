@@ -1,7 +1,11 @@
 import json
 from django.http import JsonResponse
+from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt
 from .services import AuthService, OtelService, jwt_required
+
+def login_page(request):
+    return render(request, 'hotel/login.html')
 
 @csrf_exempt
 def login_view(request):

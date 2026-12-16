@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Otel Sistemi - Giris</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <div class="container mt-5">
+        <div class="row justify-content-center">
+            <div class="col-md-4">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h4 class="text-center mb-4">Otel Giris</h4>
+                        <div id="hataKutusu" class="alert alert-danger d-none"></div>
+                        <div id="basariKutusu" class="alert alert-success d-none"></div>
+
+                        <form id="loginForm">
+                            <div class="mb-3">
+                                <label class="form-label">Kullanici Adi</label>
+                                <input type="text" id="kadi" class="form-control" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Sifre</label>
+                                <input type="password" id="sifre" class="form-control" required>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Giris Yap</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const hataKutusu = document.getElementById('hataKutusu');
+            const basariKutusu = document.getElementById('basariKutusu');
+            hataKutusu.classList.add('d-none');
+            basariKutusu.classList.add('d-none');
+
+            const kullanici_adi = document.getElementById('kadi').value;
+            const sifre = document.getElementById('sifre').value;
+
+            try {
+                const res = await fetch('/api/login/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kullanici_adi, sifre })
+                });
+                const data = await res.json();
+                console.log(data);
+
+                if (!res.ok) {
+                    hataKutusu.textContent = data.hata || 'Giris basarisiz';
+                    hataKutusu.classList.remove('d-none');
+                    return;
+                }
+
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('rol', data.rol);
+                localStorage.setItem('kullanici_adi', data.kullanici_adi);
+
+                basariKutusu.textContent = 'Giris basarili (' + data.rol + ')';
+                basariKutusu.classList.remove('d-none');
+            } catch (err) {
+                hataKutusu.textContent = 'Sunucu baglanti hatasi';
+                hataKutusu.classList.remove('d-none');
+            }
+        });
+    </script>
+</body>
+</html>

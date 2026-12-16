@@ -4,6 +4,7 @@ from hotel import views
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('', views.login_page),
     path('api/login/', views.login_view),
     path('api/odalar/bos/', views.bos_odalar_view),
     path('api/rezervasyon/olustur/', views.rezervasyon_olustur_view),
