@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resepsiyon Paneli</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-dark bg-dark mb-4">
+        <div class="container">
+            <span class="navbar-brand">Otel Sistemi - Resepsiyon</span>
+            <div>
+                <span id="kullaniciBilgi" class="text-light me-3"></span>
+                <button class="btn btn-outline-light btn-sm" onclick="cikisYap()">Cikis</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div id="mesajKutusu" class="alert d-none"></div>
+
+        <div class="card mb-4">
+            <div class="card-header">Bugun Giris / Cikis Yapacaklar</div>
+            <div class="card-body">
+                <table class="table table-bordered table-sm">
+                    <thead>
+                        <tr>
+                            <th>Rez ID</th>
+                            <th>Misafir</th>
+                            <th>Telefon</th>
+                            <th>Oda</th>
+                            <th>Tarih</th>
+                            <th>Tip</th>
+                            <th>Durum</th>
+                            <th>Islem</th>
+                        </tr>
+                    </thead>
+                    <tbody id="gunlukListe"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header">Aktif Konaklamalar (Check-out ve Ek Hizmet)</div>
+            <div class="card-body">
+                <table class="table table-bordered table-sm">
+                    <thead>
+                        <tr>
+                            <th>Konaklama ID</th>
+                            <th>Oda</th>
+                            <th>Misafir</th>
+                            <th>Giris Zamani</th>
+                            <th>Islem</th>
+                        </tr>
+                    </thead>
+                    <tbody id="aktifListe"></tbody>
+                </table>
+
+                <div class="row g-3 mt-2 border-top pt-3">
+                    <div class="col-md-5">
+                        <h6>Ek Hizmet Ekle</h6>
+                        <div class="input-group mb-2">
+                            <input type="number" id="hizmetKonaklamaId" class="form-control" placeholder="Konaklama ID">
+                            <select id="hizmetSelect" class="form-select"></select>
+                            <input type="number" id="hizmetAdet" class="form-control" value="1" min="1" style="max-width:75px;">
+                            <button class="btn btn-secondary" onclick="hizmetEkle()">Ekle</button>
+                        </div>
+                    </div>
+                    <div class="col-md-7">
+                        <h6>Check-out ve Odeme</h6>
+                        <div id="hesapBilgi" class="small text-muted mb-1"></div>
+                        <div class="input-group">
+                            <input type="number" id="checkoutKonaklamaId" class="form-control" placeholder="Konaklama ID">
+                            <input type="number" step="0.01" id="checkoutTutar" class="form-control" placeholder="Tutar (TL)">
+                            <select id="odemeTuru" class="form-select">
+                                <option value="Kredi Karti">Kredi Karti</option>
+                                <option value="Nakit">Nakit</option>
+                                <option value="Havale">Havale</option>
+                            </select>
+                            <button class="btn btn-success" onclick="checkoutYap()">Check-out</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header">Oda ve Temizlik Durumlari</div>
+            <div class="card-body">
+                <table class="table table-bordered table-sm">
+                    <thead>
+                        <tr>
+                            <th>Oda No</th>
+                            <th>Kat</th>
+                            <th>Tip</th>
+                            <th>Durum</th>
+                            <th>Son Temizlik</th>
+                            <th>Islem</th>
+                        </tr>
+                    </thead>
+                    <tbody id="odaDurumListe"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        const rol = localStorage.getItem('rol');
+        const personelId = localStorage.getItem('personel_id') || 2;
+        const kadi = localStorage.getItem('kullanici_adi');
+
+        if (!token || (rol !== 'resepsiyon' && rol !== 'yonetici')) {
+            window.location.href = '/';
+        }
+
+        document.getElementById('kullaniciBilgi').textContent = kadi;
+        const authHeader = { 'Authorization': 'Bearer ' + token };
+
+        function mesajGoster(metin, tip) {
+            const kutu = document.getElementById('mesajKutusu');
+            kutu.className = 'alert alert-' + tip;
+            kutu.textContent = metin;
+        }
+
+        function cikisYap() {
+            localStorage.clear();
+            window.location.href = '/';
+        }
+
+        async function gunlukListeyiYukle() {
+            const res = await fetch('/api/rapor/gunluk-liste/', { headers: authHeader });
+            const data = await res.json();
+            const tbody = document.getElementById('gunlukListe');
+            tbody.innerHTML = '';
+
+            (data.bugun_giris_cikis || []).forEach(r => {
+                let btn = '';
+                if (r.islem_tipi === 'Giris Yapacak' && r.durum === 'onaylandi') {
+                    btn = `<button class="btn btn-primary btn-sm" onclick="checkinYap(${r.rezervasyon_id})">Check-in</button>`;
+                }
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${r.rezervasyon_id}</td>
+                        <td>${r.ad} ${r.soyad}</td>
+                        <td>${r.telefon}</td>
+                        <td>${r.oda_numarasi}</td>
+                        <td>${r.giris_tarihi} / ${r.cikis_tarihi}</td>
+                        <td>${r.islem_tipi}</td>
+                        <td>${r.durum}</td>
+                        <td>${btn}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        async function aktifKonaklamalariYukle() {
+            const res = await fetch('/api/konaklama/aktif/', { headers: authHeader });
+            const data = await res.json();
+            const tbody = document.getElementById('aktifListe');
+            tbody.innerHTML = '';
+
+            (data.aktif_konaklamalar || []).forEach(k => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${k.konaklama_id}</td>
+                        <td>${k.oda_numarasi}</td>
+                        <td>${k.ad} ${k.soyad}</td>
+                        <td>${k.gercek_giris_zamani}</td>
+                        <td>
+                            <button class="btn btn-outline-primary btn-sm" onclick="tutarHesapla(${k.konaklama_id})">Hesapla</button>
+                            <button class="btn btn-outline-secondary btn-sm" onclick="hizmetSec(${k.konaklama_id})">Hizmet Sec</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        async function ekHizmetleriYukle() {
+            const res = await fetch('/api/ek-hizmetler/', { headers: authHeader });
+            const data = await res.json();
+            const select = document.getElementById('hizmetSelect');
+            select.innerHTML = '';
+            (data.ek_hizmetler || []).forEach(h => {
+                select.innerHTML += `<option value="${h.id}">${h.hizmet_adi} (${h.birim_fiyat} TL)</option>`;
+            });
+        }
+
+        async function odaDurumlariniYukle() {
+            const res = await fetch('/api/rapor/oda-durum/', { headers: authHeader });
+            const data = await res.json();
+            const tbody = document.getElementById('odaDurumListe');
+            tbody.innerHTML = '';
+
+            (data.oda_durumlari || []).forEach(o => {
+                let btn = '';
+                if (o.guncel_durum === 'temizlikte') {
+                    btn = `<button class="btn btn-warning btn-sm" onclick="odaTemizlendi(${o.oda_id})">Temizlendi</button>`;
+                }
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${o.oda_numarasi}</td>
+                        <td>${o.kat}</td>
+                        <td>${o.tip_adi}</td>
+                        <td>${o.guncel_durum}</td>
+                        <td>${o.son_temizlik_tarihi || '-'}</td>
+                        <td>${btn}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        async function checkinYap(rezId) {
+            const res = await fetch('/api/konaklama/checkin/', {
+                method: 'POST',
+                headers: { ...authHeader, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ rezervasyon_id: rezId, personel_id: parseInt(personelId) })
+            });
+            const data = await res.json();
+            console.log(data);
+            if (!res.ok) {
+                mesajGoster(data.hata || 'Check-in hatasi', 'danger');
+                return;
+            }
+            mesajGoster('Check-in tamamlandi (Konaklama ID: ' + data.konaklama_id + ')', 'success');
+            hepsiniYenile();
+        }
+
+        function hizmetSec(konaklamaId) {
+            document.getElementById('hizmetKonaklamaId').value = konaklamaId;
+        }
+
+        async function hizmetEkle() {
+            const konaklama_id = parseInt(document.getElementById('hizmetKonaklamaId').value);
+            const ek_hizmet_id = parseInt(document.getElementById('hizmetSelect').value);
+            const adet = parseInt(document.getElementById('hizmetAdet').value);
+            if (!konaklama_id) return;
+
+            const res = await fetch('/api/konaklama/hizmet-ekle/', {
+                method: 'POST',
+                headers: { ...authHeader, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ konaklama_id, ek_hizmet_id, adet })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                mesajGoster(data.hata || 'Hizmet eklenemedi', 'danger');
+                return;
+            }
+            mesajGoster('Ek hizmet eklendi', 'success');
+            tutarHesapla(konaklama_id);
+        }
+
+        async function tutarHesapla(konaklamaId) {
+            const res = await fetch(`/api/konaklama/${konaklamaId}/tutar/`, { headers: authHeader });
+            const data = await res.json();
+            const detay = Array.isArray(data.hesap_detayi) ? data.hesap_detayi[0] : data.hesap_detayi;
+            if (!detay) return;
+
+            document.getElementById('checkoutKonaklamaId').value = konaklamaId;
+            document.getElementById('checkoutTutar').value = detay.toplam_tutar;
+            document.getElementById('hesapBilgi').textContent =
+                `Oda: ${detay.oda_tutari} TL + Ek Hizmet: ${detay.ek_hizmet_tutari} TL = Toplam: ${detay.toplam_tutar} TL`;
+        }
+
+        async function checkoutYap() {
+            const konaklama_id = parseInt(document.getElementById('checkoutKonaklamaId').value);
+            const tutar = parseFloat(document.getElementById('checkoutTutar').value);
+            const odeme_turu = document.getElementById('odemeTuru').value;
+            if (!konaklama_id || isNaN(tutar)) return;
+
+            const res = await fetch('/api/konaklama/checkout/', {
+                method: 'POST',
+                headers: { ...authHeader, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ konaklama_id, tutar, odeme_turu })
+            });
+            const data = await res.json();
+            console.log(data);
+            if (!res.ok) {
+                mesajGoster(data.hata || 'Check-out basarisiz', 'danger');
+                return;
+            }
+            mesajGoster('Check-out ve odeme tamamlandi', 'success');
+            document.getElementById('hesapBilgi').textContent = '';
+            hepsiniYenile();
+        }
+
+        async function odaTemizlendi(odaId) {
+            const res = await fetch(`/api/oda/${odaId}/temizlendi/`, {
+                method: 'POST',
+                headers: { ...authHeader, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ personel_id: parseInt(personelId) })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                mesajGoster(data.hata || 'Guncelleme hatasi', 'danger');
+                return;
+            }
+            mesajGoster('Oda temizlendi olarak isaretlendi', 'info');
+            odaDurumlariniYukle();
+        }
+
+        function hepsiniYenile() {
+            gunlukListeyiYukle();
+            aktifKonaklamalariYukle();
+            odaDurumlariniYukle();
+        }
+
+        ekHizmetleriYukle();
+        hepsiniYenile();
+    </script>
+</body>
+</html>

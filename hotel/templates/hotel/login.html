@@ -69,6 +69,10 @@
                     window.location.href = '/misafir/';
                     return;
                 }
+                if (data.rol === 'resepsiyon') {
+                    window.location.href = '/resepsiyon/';
+                    return;
+                }
 
                 basariKutusu.textContent = 'Giris basarili (' + data.rol + ')';
                 basariKutusu.classList.remove('d-none');

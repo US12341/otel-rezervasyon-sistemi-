@@ -148,3 +148,60 @@ class MisafirRepository:
                 [rezervasyon_id, misafir_id]
             )
             return cursor.rowcount
+
+from .models import KonaklamaHizmeti, TemizlikKaydi
+
+class ResepsiyonRepository:
+    @staticmethod
+    def aktif_konaklamalar():
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT k.id AS konaklama_id, k.rezervasyon_id, o.oda_numarasi, m.ad, m.soyad, k.gercek_giris_zamani
+                FROM konaklama k
+                INNER JOIN rezervasyon r ON k.rezervasyon_id = r.id
+                INNER JOIN oda o ON r.oda_id = o.id
+                INNER JOIN misafir m ON r.misafir_id = m.id
+                WHERE k.gercek_cikis_zamani IS NULL
+                ORDER BY k.gercek_giris_zamani DESC
+                """
+            )
+            cols = [c[0] for c in cursor.description]
+            sonuclar = []
+            for r in cursor.fetchall():
+                satir = dict(zip(cols, r))
+                satir['gercek_giris_zamani'] = str(satir['gercek_giris_zamani'])
+                sonuclar.append(satir)
+            return sonuclar
+
+    @staticmethod
+    def ek_hizmetler_getir():
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT id, hizmet_adi, birim_fiyat FROM ek_hizmet ORDER BY id")
+            cols = [c[0] for c in cursor.description]
+            sonuclar = []
+            for r in cursor.fetchall():
+                satir = dict(zip(cols, r))
+                satir['birim_fiyat'] = float(satir['birim_fiyat'])
+                sonuclar.append(satir)
+            return sonuclar
+
+    @staticmethod
+    def hizmet_ekle(konaklama_id, ek_hizmet_id, adet):
+        kayit = KonaklamaHizmeti.objects.create(
+            konaklama_id=konaklama_id,
+            ek_hizmet_id=ek_hizmet_id,
+            adet=adet
+        )
+        return kayit.id
+
+    @staticmethod
+    def oda_temizlendi(oda_id, personel_id):
+        with connection.cursor() as cursor:
+            cursor.execute("UPDATE oda SET durum = 'bos' WHERE id = %s", [oda_id])
+        TemizlikKaydi.objects.create(
+            oda_id=oda_id,
+            personel_id=personel_id,
+            durum='Tamamlandi'
+        )
+        return True

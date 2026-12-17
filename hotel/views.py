@@ -2,13 +2,16 @@ import json
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt
-from .services import AuthService, OtelService, MisafirService, jwt_required
+from .services import AuthService, OtelService, MisafirService, ResepsiyonService, jwt_required
 
 def login_page(request):
     return render(request, 'hotel/login.html')
 
 def misafir_page(request):
     return render(request, 'hotel/misafir.html')
+
+def resepsiyon_page(request):
+    return render(request, 'hotel/resepsiyon.html')
 
 @csrf_exempt
 def login_view(request):
@@ -67,6 +70,42 @@ def rezervasyon_iptal_view(request, rezervasyon_id):
         data = json.loads(request.body)
         MisafirService.rezervasyon_iptal_et(rezervasyon_id, data['misafir_id'])
         return JsonResponse({'mesaj': 'Rezervasyon iptal edildi'})
+    except Exception as e:
+        return JsonResponse({'hata': str(e)}, status=400)
+
+@jwt_required(allowed_roles=['resepsiyon', 'yonetici'])
+def aktif_konaklamalar_view(request):
+    liste = ResepsiyonService.aktif_konaklamalari_getir()
+    return JsonResponse({'aktif_konaklamalar': liste})
+
+@jwt_required(allowed_roles=['resepsiyon', 'yonetici'])
+def ek_hizmetler_view(request):
+    liste = ResepsiyonService.ek_hizmetleri_getir()
+    return JsonResponse({'ek_hizmetler': liste})
+
+@csrf_exempt
+@jwt_required(allowed_roles=['resepsiyon', 'yonetici'])
+def konaklama_hizmet_ekle_view(request):
+    if request.method != 'POST':
+        return JsonResponse({'hata': 'Sadece POST desteklenir'}, status=405)
+    try:
+        data = json.loads(request.body)
+        kayit_id = ResepsiyonService.konaklamaya_hizmet_ekle(
+            data['konaklama_id'], data['ek_hizmet_id'], data.get('adet', 1)
+        )
+        return JsonResponse({'mesaj': 'Ek hizmet eklendi', 'id': kayit_id}, status=201)
+    except Exception as e:
+        return JsonResponse({'hata': str(e)}, status=400)
+
+@csrf_exempt
+@jwt_required(allowed_roles=['resepsiyon', 'yonetici'])
+def oda_temizlendi_view(request, oda_id):
+    if request.method != 'POST':
+        return JsonResponse({'hata': 'Sadece POST desteklenir'}, status=405)
+    try:
+        data = json.loads(request.body)
+        ResepsiyonService.oda_temizle(oda_id, data.get('personel_id', 1))
+        return JsonResponse({'mesaj': 'Oda bos durumuna alindi'})
     except Exception as e:
         return JsonResponse({'hata': str(e)}, status=400)
 

@@ -103,3 +103,24 @@ class MisafirService:
         if etkilenen == 0:
             raise ValueError('Rezervasyon iptal edilemedi')
         return True
+
+from .repositories import ResepsiyonRepository
+
+class ResepsiyonService:
+    @staticmethod
+    def aktif_konaklamalari_getir():
+        return ResepsiyonRepository.aktif_konaklamalar()
+
+    @staticmethod
+    def ek_hizmetleri_getir():
+        return ResepsiyonRepository.ek_hizmetler_getir()
+
+    @staticmethod
+    def konaklamaya_hizmet_ekle(konaklama_id, ek_hizmet_id, adet):
+        if int(adet) <= 0:
+            raise ValueError('Adet 0 dan buyuk olmali')
+        return ResepsiyonRepository.hizmet_ekle(konaklama_id, ek_hizmet_id, int(adet))
+
+    @staticmethod
+    def oda_temizle(oda_id, personel_id):
+        return ResepsiyonRepository.oda_temizlendi(oda_id, personel_id)
