@@ -81,3 +81,25 @@ class OtelService:
     @staticmethod
     def oda_ve_temizlik_durumlari():
         return OtelRepository.oda_durum_temizlik_listesi()
+
+from .repositories import MisafirRepository
+
+class MisafirService:
+    @staticmethod
+    def kullanici_detay(kullanici_adi):
+        return MisafirRepository.kullanici_detay_getir(kullanici_adi)
+
+    @staticmethod
+    def oda_tipleri():
+        return MisafirRepository.oda_tipleri_getir()
+
+    @staticmethod
+    def rezervasyonlari_getir(misafir_id):
+        return MisafirRepository.misafir_rezervasyonlari(misafir_id)
+
+    @staticmethod
+    def rezervasyon_iptal_et(rezervasyon_id, misafir_id):
+        etkilenen = MisafirRepository.rezervasyon_iptal(rezervasyon_id, misafir_id)
+        if etkilenen == 0:
+            raise ValueError('Rezervasyon iptal edilemedi')
+        return True

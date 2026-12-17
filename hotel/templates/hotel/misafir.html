@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Misafir Paneli</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-dark bg-dark mb-4">
+        <div class="container">
+            <span class="navbar-brand">Otel Sistemi - Misafir</span>
+            <div>
+                <span id="kullaniciBilgi" class="text-light me-3"></span>
+                <button class="btn btn-outline-light btn-sm" onclick="cikisYap()">Cikis</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div id="mesajKutusu" class="alert d-none"></div>
+
+        <div class="card mb-4">
+            <div class="card-header">Bos Oda Ara</div>
+            <div class="card-body">
+                <form id="aramaForm" class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label">Giris Tarihi</label>
+                        <input type="date" id="girisTarihi" class="form-control" value="2026-12-25" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Cikis Tarihi</label>
+                        <input type="date" id="cikisTarihi" class="form-control" value="2026-12-28" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Oda Tipi</label>
+                        <select id="odaTipi" class="form-select">
+                            <option value="">Tumu</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Kisi Sayisi</label>
+                        <input type="number" id="kisiSayisi" class="form-control" value="1" min="1" max="4" required>
+                    </div>
+                    <div class="col-md-1 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary w-100">Ara</button>
+                    </div>
+                </form>
+
+                <table class="table table-bordered table-striped mt-3 d-none" id="odaTablosu">
+                    <thead>
+                        <tr>
+                            <th>Oda No</th>
+                            <th>Kat</th>
+                            <th>Tip</th>
+                            <th>Kapasite</th>
+                            <th>Temel Fiyat</th>
+                            <th>Islem</th>
+                        </tr>
+                    </thead>
+                    <tbody id="odaListesi"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">Rezervasyonlarim</div>
+            <div class="card-body">
+                <table class="table table-bordered table-striped">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Oda</th>
+                            <th>Tip</th>
+                            <th>Giris</th>
+                            <th>Cikis</th>
+                            <th>Kisi</th>
+                            <th>Durum</th>
+                            <th>Islem</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rezListesi"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        const misafirId = localStorage.getItem('misafir_id');
+        const kadi = localStorage.getItem('kullanici_adi');
+
+        if (!token || !misafirId) {
+            window.location.href = '/';
+        }
+
+        document.getElementById('kullaniciBilgi').textContent = kadi;
+
+        function mesajGoster(metin, tip) {
+            const kutu = document.getElementById('mesajKutusu');
+            kutu.className = 'alert alert-' + tip;
+            kutu.textContent = metin;
+        }
+
+        function cikisYap() {
+            localStorage.clear();
+            window.location.href = '/';
+        }
+
+        async function odaTipleriniYukle() {
+            const res = await fetch('/api/oda-tipleri/');
+            const data = await res.json();
+            const select = document.getElementById('odaTipi');
+            data.oda_tipleri.forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                opt.textContent = t.tip_adi;
+                select.appendChild(opt);
+            });
+        }
+
+        async function rezervasyonlariYukle() {
+            const res = await fetch('/api/misafir/rezervasyonlar/?misafir_id=' + misafirId, {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            const data = await res.json();
+            const tbody = document.getElementById('rezListesi');
+            tbody.innerHTML = '';
+
+            (data.rezervasyonlar || []).forEach(r => {
+                let iptalBtn = '';
+                if (r.durum !== 'iptal' && r.durum !== 'tamamlandi') {
+                    iptalBtn = `<button class="btn btn-danger btn-sm" onclick="iptalEt(${r.id})">Iptal Et</button>`;
+                }
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${r.id}</td>
+                        <td>${r.oda_numarasi}</td>
+                        <td>${r.tip_adi}</td>
+                        <td>${r.giris_tarihi}</td>
+                        <td>${r.cikis_tarihi}</td>
+                        <td>${r.kisi_sayisi}</td>
+                        <td>${r.durum}</td>
+                        <td>${iptalBtn}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        document.getElementById('aramaForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const giris = document.getElementById('girisTarihi').value;
+            const cikis = document.getElementById('cikisTarihi').value;
+            const tipId = document.getElementById('odaTipi').value;
+
+            let url = `/api/odalar/bos/?giris=${giris}&cikis=${cikis}`;
+            if (tipId) url += `&oda_tipi_id=${tipId}`;
+
+            const res = await fetch(url);
+            const data = await res.json();
+            const tablo = document.getElementById('odaTablosu');
+            const tbody = document.getElementById('odaListesi');
+            tbody.innerHTML = '';
+
+            (data.bos_odalar || []).forEach(o => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${o.oda_numarasi}</td>
+                        <td>${o.kat}</td>
+                        <td>${o.tip_adi}</td>
+                        <td>${o.kapasite}</td>
+                        <td>${o.temel_fiyat} TL</td>
+                        <td><button class="btn btn-success btn-sm" onclick="rezerveEt(${o.id})">Rezerve Et</button></td>
+                    </tr>
+                `;
+            });
+            tablo.classList.remove('d-none');
+        });
+
+        async function rezerveEt(odaId) {
+            const giris = document.getElementById('girisTarihi').value;
+            const cikis = document.getElementById('cikisTarihi').value;
+            const kisi = parseInt(document.getElementById('kisiSayisi').value);
+
+            const res = await fetch('/api/rezervasyon/olustur/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + token
+                },
+                body: JSON.stringify({
+                    misafir_id: parseInt(misafirId),
+                    oda_id: odaId,
+                    giris_tarihi: giris,
+                    cikis_tarihi: cikis,
+                    kisi_sayisi: kisi
+                })
+            });
+            const data = await res.json();
+            console.log(data);
+
+            if (!res.ok) {
+                mesajGoster(data.hata || 'Rezervasyon yapilamadi', 'danger');
+                return;
+            }
+            mesajGoster('Rezervasyon olusturuldu (ID: ' + data.rezervasyon_id + ')', 'success');
+            rezervasyonlariYukle();
+        }
+
+        async function iptalEt(rezId) {
+            const res = await fetch(`/api/rezervasyon/${rezId}/iptal/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + token
+                },
+                body: JSON.stringify({ misafir_id: parseInt(misafirId) })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                mesajGoster(data.hata || 'Iptal islemi basarisiz', 'danger');
+                return;
+            }
+            mesajGoster('Rezervasyon iptal edildi', 'warning');
+            rezervasyonlariYukle();
+        }
+
+        odaTipleriniYukle();
+        rezervasyonlariYukle();
+    </script>
+</body>
+</html>

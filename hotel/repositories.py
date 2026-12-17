@@ -92,3 +92,59 @@ class OtelRepository:
             except Exception as e:
                 cursor.execute("ROLLBACK;")
                 raise e
+
+class MisafirRepository:
+    @staticmethod
+    def kullanici_detay_getir(kullanici_adi):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT misafir_id, personel_id FROM kullanici WHERE kullanici_adi = %s",
+                [kullanici_adi]
+            )
+            row = cursor.fetchone()
+            if not row:
+                return None
+            return {'misafir_id': row[0], 'personel_id': row[1]}
+
+    @staticmethod
+    def oda_tipleri_getir():
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT id, tip_adi, kapasite, temel_fiyat FROM oda_tipi ORDER BY id")
+            cols = [c[0] for c in cursor.description]
+            return [dict(zip(cols, r)) for r in cursor.fetchall()]
+
+    @staticmethod
+    def misafir_rezervasyonlari(misafir_id):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT r.id, o.oda_numarasi, ot.tip_adi, r.giris_tarihi, r.cikis_tarihi, r.kisi_sayisi, r.durum
+                FROM rezervasyon r
+                INNER JOIN oda o ON r.oda_id = o.id
+                INNER JOIN oda_tipi ot ON o.oda_tipi_id = ot.id
+                WHERE r.misafir_id = %s
+                ORDER BY r.giris_tarihi DESC
+                """,
+                [misafir_id]
+            )
+            cols = [c[0] for c in cursor.description]
+            sonuclar = []
+            for r in cursor.fetchall():
+                satir = dict(zip(cols, r))
+                satir['giris_tarihi'] = str(satir['giris_tarihi'])
+                satir['cikis_tarihi'] = str(satir['cikis_tarihi'])
+                sonuclar.append(satir)
+            return sonuclar
+
+    @staticmethod
+    def rezervasyon_iptal(rezervasyon_id, misafir_id):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                UPDATE rezervasyon
+                SET durum = 'iptal'
+                WHERE id = %s AND misafir_id = %s AND durum NOT IN ('tamamlandi', 'iptal')
+                """,
+                [rezervasyon_id, misafir_id]
+            )
+            return cursor.rowcount

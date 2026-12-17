@@ -62,6 +62,13 @@
                 localStorage.setItem('token', data.token);
                 localStorage.setItem('rol', data.rol);
                 localStorage.setItem('kullanici_adi', data.kullanici_adi);
+                if (data.misafir_id) localStorage.setItem('misafir_id', data.misafir_id);
+                if (data.personel_id) localStorage.setItem('personel_id', data.personel_id);
+
+                if (data.rol === 'misafir') {
+                    window.location.href = '/misafir/';
+                    return;
+                }
 
                 basariKutusu.textContent = 'Giris basarili (' + data.rol + ')';
                 basariKutusu.classList.remove('d-none');
