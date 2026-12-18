@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yonetici Paneli</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-dark bg-dark mb-4">
+        <div class="container">
+            <span class="navbar-brand">Otel Sistemi - Yonetici</span>
+            <div>
+                <a href="/resepsiyon/" class="btn btn-outline-info btn-sm me-2">Resepsiyon Ekrani</a>
+                <span id="kullaniciBilgi" class="text-light me-3"></span>
+                <button class="btn btn-outline-light btn-sm" onclick="cikisYap()">Cikis</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div id="mesajKutusu" class="alert d-none"></div>
+
+        <div class="card mb-4">
+            <div class="card-header">Aylik Doluluk ve Gelir Raporu</div>
+            <div class="card-body">
+                <div class="row g-2 mb-3">
+                    <div class="col-md-2">
+                        <input type="number" id="raporYil" class="form-control" value="2026">
+                    </div>
+                    <div class="col-md-2">
+                        <input type="number" id="raporAy" class="form-control" value="10" min="1" max="12">
+                    </div>
+                    <div class="col-md-2">
+                        <button class="btn btn-primary w-100" onclick="raporGetir()">Raporu Getir</button>
+                    </div>
+                </div>
+                <table class="table table-bordered table-sm mb-0">
+                    <thead>
+                        <tr>
+                            <th>Yil / Ay</th>
+                            <th>Toplam Rezervasyon</th>
+                            <th>Doluluk Orani</th>
+                            <th>Toplam Gelir</th>
+                        </tr>
+                    </thead>
+                    <tbody id="raporSonuc"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-md-7">
+                <div class="card h-100">
+                    <div class="card-header">Sezon Fiyatlari</div>
+                    <div class="card-body">
+                        <form id="sezonForm" class="row g-2 mb-3">
+                            <div class="col-md-3">
+                                <select id="sezonOdaTipi" class="form-select" required></select>
+                            </div>
+                            <div class="col-md-3">
+                                <input type="date" id="sezonBaslangic" class="form-control" required>
+                            </div>
+                            <div class="col-md-3">
+                                <input type="date" id="sezonBitis" class="form-control" required>
+                            </div>
+                            <div class="col-md-2">
+                                <input type="number" step="0.01" id="sezonFiyat" class="form-control" placeholder="TL" required>
+                            </div>
+                            <div class="col-md-1">
+                                <button type="submit" class="btn btn-success w-100">+</button>
+                            </div>
+                        </form>
+                        <table class="table table-bordered table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Oda Tipi</th>
+                                    <th>Baslangic</th>
+                                    <th>Bitis</th>
+                                    <th>Gecelik Fiyat</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sezonListe"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-5">
+                <div class="card h-100">
+                    <div class="card-header">Yeni Oda Ekle</div>
+                    <div class="card-body">
+                        <form id="odaForm">
+                            <div class="mb-2">
+                                <label class="form-label">Oda Numarasi</label>
+                                <input type="text" id="yeniOdaNo" class="form-control" placeholder="Orn: 501" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Kat</label>
+                                <input type="number" id="yeniOdaKat" class="form-control" value="5" min="1" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Oda Tipi</label>
+                                <select id="yeniOdaTipi" class="form-select" required></select>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Oda Ekle</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header">Sistem Islem Kayitlari (Son 50 Log)</div>
+            <div class="card-body">
+                <table class="table table-bordered table-striped table-sm">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Tablo</th>
+                            <th>Islem</th>
+                            <th>Kayit ID</th>
+                            <th>Aciklama</th>
+                            <th>Tarih</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logListe"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        const rol = localStorage.getItem('rol');
+        const kadi = localStorage.getItem('kullanici_adi');
+
+        if (!token || rol !== 'yonetici') {
+            window.location.href = '/';
+        }
+
+        document.getElementById('kullaniciBilgi').textContent = kadi;
+        const authHeader = { 'Authorization': 'Bearer ' + token };
+
+        function mesajGoster(metin, tip) {
+            const kutu = document.getElementById('mesajKutusu');
+            kutu.className = 'alert alert-' + tip;
+            kutu.textContent = metin;
+        }
+
+        function cikisYap() {
+            localStorage.clear();
+            window.location.href = '/';
+        }
+
+        async function odaTipleriniYukle() {
+            const res = await fetch('/api/oda-tipleri/');
+            const data = await res.json();
+            const s1 = document.getElementById('sezonOdaTipi');
+            const s2 = document.getElementById('yeniOdaTipi');
+            s1.innerHTML = '';
+            s2.innerHTML = '';
+            (data.oda_tipleri || []).forEach(t => {
+                const html = `<option value="${t.id}">${t.tip_adi}</option>`;
+                s1.innerHTML += html;
+                s2.innerHTML += html;
+            });
+        }
+
+        async function raporGetir() {
+            const yil = document.getElementById('raporYil').value;
+            const ay = document.getElementById('raporAy').value;
+            const res = await fetch(`/api/rapor/aylik-gelir/?yil=${yil}&ay=${ay}`, { headers: authHeader });
+            const data = await res.json();
+            console.log(data);
+            const r = Array.isArray(data.rapor) ? data.rapor[0] : data.rapor;
+            const tbody = document.getElementById('raporSonuc');
+            if (!r) {
+                tbody.innerHTML = '<tr><td colspan="4">Veri bulunamadi</td></tr>';
+                return;
+            }
+            tbody.innerHTML = `
+                <tr>
+                    <td>${r.yil} / ${r.ay}</td>
+                    <td>${r.toplam_rezervasyon}</td>
+                    <td>%${r.doluluk_orani_yuzde}</td>
+                    <td>${r.toplam_gelir} TL</td>
+                </tr>
+            `;
+        }
+
+        async function sezonFiyatlariniYukle() {
+            const res = await fetch('/api/yonetici/sezon-fiyatlari/', { headers: authHeader });
+            const data = await res.json();
+            const tbody = document.getElementById('sezonListe');
+            tbody.innerHTML = '';
+            (data.sezon_fiyatlari || []).forEach(s => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${s.tip_adi}</td>
+                        <td>${s.baslangic_tarihi}</td>
+                        <td>${s.bitis_tarihi}</td>
+                        <td>${s.gecelik_fiyat} TL</td>
+                    </tr>
+                `;
+            });
+        }
+
+        async function loglariYukle() {
+            const res = await fetch('/api/yonetici/loglar/', { headers: authHeader });
+            const data = await res.json();
+            const tbody = document.getElementById('logListe');
+            tbody.innerHTML = '';
+            (data.loglar || []).forEach(l => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${l.id}</td>
+                        <td>${l.tablo_adi}</td>
+                        <td>${l.islem_turu}</td>
+                        <td>${l.kayit_id}</td>
+                        <td>${l.aciklama}</td>
+                        <td>${l.tarih}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        document.getElementById('sezonForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const body = {
+                oda_tipi_id: parseInt(document.getElementById('sezonOdaTipi').value),
+                baslangic_tarihi: document.getElementById('sezonBaslangic').value,
+                bitis_tarihi: document.getElementById('sezonBitis').value,
+                gecelik_fiyat: parseFloat(document.getElementById('sezonFiyat').value)
+            };
+            const res = await fetch('/api/yonetici/sezon-fiyati-ekle/', {
+                method: 'POST',
+                headers: { ...authHeader, 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                mesajGoster(data.hata || 'Sezon fiyati eklenemedi', 'danger');
+                return;
+            }
+            mesajGoster('Sezon fiyati eklendi', 'success');
+            sezonFiyatlariniYukle();
+        });
+
+        document.getElementById('odaForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const body = {
+                oda_numarasi: document.getElementById('yeniOdaNo').value,
+                kat: parseInt(document.getElementById('yeniOdaKat').value),
+                oda_tipi_id: parseInt(document.getElementById('yeniOdaTipi').value)
+            };
+            const res = await fetch('/api/yonetici/oda-ekle/', {
+                method: 'POST',
+                headers: { ...authHeader, 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                mesajGoster(data.hata || 'Oda eklenemedi', 'danger');
+                return;
+            }
+            mesajGoster('Yeni oda eklendi (ID: ' + data.id + ')', 'success');
+            document.getElementById('yeniOdaNo').value = '';
+        });
+
+        odaTipleriniYukle();
+        raporGetir();
+        sezonFiyatlariniYukle();
+        loglariYukle();
+    </script>
+</body>
+</html>

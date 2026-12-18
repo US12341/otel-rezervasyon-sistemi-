@@ -124,3 +124,28 @@ class ResepsiyonService:
     @staticmethod
     def oda_temizle(oda_id, personel_id):
         return ResepsiyonRepository.oda_temizlendi(oda_id, personel_id)
+
+from .repositories import YoneticiRepository
+
+class YoneticiService:
+    @staticmethod
+    def sezon_fiyatlarini_getir():
+        return YoneticiRepository.sezon_fiyatlari_getir()
+
+    @staticmethod
+    def sezon_fiyati_olustur(oda_tipi_id, baslangic, bitis, fiyat):
+        if float(fiyat) <= 0:
+            raise ValueError('Gecelik fiyat 0 dan buyuk olmali')
+        if baslangic >= bitis:
+            raise ValueError('Bitis tarihi baslangictan buyuk olmali')
+        return YoneticiRepository.sezon_fiyati_ekle(oda_tipi_id, baslangic, bitis, float(fiyat))
+
+    @staticmethod
+    def oda_olustur(oda_numarasi, kat, oda_tipi_id):
+        if not oda_numarasi or int(kat) <= 0:
+            raise ValueError('Gecersiz oda bilgisi')
+        return YoneticiRepository.yeni_oda_ekle(oda_numarasi.strip(), int(kat), int(oda_tipi_id))
+
+    @staticmethod
+    def son_loglari_getir():
+        return YoneticiRepository.islem_loglari_getir(50)

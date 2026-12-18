@@ -7,6 +7,7 @@ urlpatterns = [
     path('', views.login_page),
     path('misafir/', views.misafir_page),
     path('resepsiyon/', views.resepsiyon_page),
+    path('yonetici/', views.yonetici_page),
     path('api/login/', views.login_view),
     path('api/oda-tipleri/', views.oda_tipleri_view),
     path('api/odalar/bos/', views.bos_odalar_view),
@@ -23,4 +24,8 @@ urlpatterns = [
     path('api/rapor/gunluk-liste/', views.gunluk_liste_view),
     path('api/rapor/oda-durum/', views.oda_durum_view),
     path('api/rapor/aylik-gelir/', views.aylik_rapor_view),
+    path('api/yonetici/sezon-fiyatlari/', views.sezon_fiyatlari_view),
+    path('api/yonetici/sezon-fiyati-ekle/', views.sezon_fiyati_ekle_view),
+    path('api/yonetici/oda-ekle/', views.oda_ekle_view),
+    path('api/yonetici/loglar/', views.islem_loglari_view),
 ]

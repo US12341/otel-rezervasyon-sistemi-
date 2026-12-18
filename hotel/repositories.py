@@ -205,3 +205,67 @@ class ResepsiyonRepository:
             durum='Tamamlandi'
         )
         return True
+
+from .models import SezonFiyati, Oda
+
+class YoneticiRepository:
+    @staticmethod
+    def sezon_fiyatlari_getir():
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT sf.id, ot.tip_adi, sf.baslangic_tarihi, sf.bitis_tarihi, sf.gecelik_fiyat
+                FROM sezon_fiyati sf
+                INNER JOIN oda_tipi ot ON sf.oda_tipi_id = ot.id
+                ORDER BY sf.baslangic_tarihi DESC
+                """
+            )
+            cols = [c[0] for c in cursor.description]
+            sonuclar = []
+            for r in cursor.fetchall():
+                satir = dict(zip(cols, r))
+                satir['baslangic_tarihi'] = str(satir['baslangic_tarihi'])
+                satir['bitis_tarihi'] = str(satir['bitis_tarihi'])
+                satir['gecelik_fiyat'] = float(satir['gecelik_fiyat'])
+                sonuclar.append(satir)
+            return sonuclar
+
+    @staticmethod
+    def sezon_fiyati_ekle(oda_tipi_id, baslangic, bitis, fiyat):
+        kayit = SezonFiyati.objects.create(
+            oda_tipi_id=oda_tipi_id,
+            baslangic_tarihi=baslangic,
+            bitis_tarihi=bitis,
+            gecelik_fiyat=fiyat
+        )
+        return kayit.id
+
+    @staticmethod
+    def yeni_oda_ekle(oda_numarasi, kat, oda_tipi_id):
+        oda = Oda.objects.create(
+            oda_numarasi=oda_numarasi,
+            kat=kat,
+            oda_tipi_id=oda_tipi_id,
+            durum='bos'
+        )
+        return oda.id
+
+    @staticmethod
+    def islem_loglari_getir(limit=50):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT id, tablo_adi, islem_turu, kayit_id, aciklama, tarih
+                FROM islem_log
+                ORDER BY id DESC
+                LIMIT %s
+                """,
+                [limit]
+            )
+            cols = [c[0] for c in cursor.description]
+            sonuclar = []
+            for r in cursor.fetchall():
+                satir = dict(zip(cols, r))
+                satir['tarih'] = str(satir['tarih'])
+                sonuclar.append(satir)
+            return sonuclar

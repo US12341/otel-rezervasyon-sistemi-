@@ -2,7 +2,7 @@ import json
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt
-from .services import AuthService, OtelService, MisafirService, ResepsiyonService, jwt_required
+from .services import AuthService, OtelService, MisafirService, ResepsiyonService, YoneticiService, jwt_required
 
 def login_page(request):
     return render(request, 'hotel/login.html')
@@ -12,6 +12,9 @@ def misafir_page(request):
 
 def resepsiyon_page(request):
     return render(request, 'hotel/resepsiyon.html')
+
+def yonetici_page(request):
+    return render(request, 'hotel/yonetici.html')
 
 @csrf_exempt
 def login_view(request):
@@ -154,3 +157,39 @@ def aylik_rapor_view(request):
     ay = int(request.GET.get('ay', 10))
     rapor = OtelService.aylik_rapor(yil, ay)
     return JsonResponse({'rapor': rapor})
+
+@jwt_required(allowed_roles=['yonetici'])
+def sezon_fiyatlari_view(request):
+    liste = YoneticiService.sezon_fiyatlarini_getir()
+    return JsonResponse({'sezon_fiyatlari': liste})
+
+@csrf_exempt
+@jwt_required(allowed_roles=['yonetici'])
+def sezon_fiyati_ekle_view(request):
+    if request.method != 'POST':
+        return JsonResponse({'hata': 'Sadece POST desteklenir'}, status=405)
+    try:
+        data = json.loads(request.body)
+        kayit_id = YoneticiService.sezon_fiyati_olustur(
+            data['oda_tipi_id'], data['baslangic_tarihi'], data['bitis_tarihi'], data['gecelik_fiyat']
+        )
+        return JsonResponse({'mesaj': 'Sezon fiyati eklendi', 'id': kayit_id}, status=201)
+    except Exception as e:
+        return JsonResponse({'hata': str(e)}, status=400)
+
+@csrf_exempt
+@jwt_required(allowed_roles=['yonetici'])
+def oda_ekle_view(request):
+    if request.method != 'POST':
+        return JsonResponse({'hata': 'Sadece POST desteklenir'}, status=405)
+    try:
+        data = json.loads(request.body)
+        oda_id = YoneticiService.oda_olustur(data['oda_numarasi'], data['kat'], data['oda_tipi_id'])
+        return JsonResponse({'mesaj': 'Oda eklendi', 'id': oda_id}, status=201)
+    except Exception as e:
+        return JsonResponse({'hata': str(e)}, status=400)
+
+@jwt_required(allowed_roles=['yonetici'])
+def islem_loglari_view(request):
+    liste = YoneticiService.son_loglari_getir()
+    return JsonResponse({'loglar': liste})
