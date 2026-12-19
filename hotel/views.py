@@ -41,6 +41,8 @@ def bos_odalar_view(request):
     oda_tipi = request.GET.get('oda_tipi_id') or None
     if not giris or not cikis:
         return JsonResponse({'hata': 'giris ve cikis tarihleri zorunludur'}, status=400)
+    if giris >= cikis:
+        return JsonResponse({'hata': 'Cikis tarihi giris tarihinden sonra olmalidir'}, status=400)
     odalar = OtelService.bos_odalari_ara(giris, cikis, oda_tipi)
     return JsonResponse({'bos_odalar': odalar})
 
@@ -59,6 +61,8 @@ def rezervasyon_olustur_view(request):
         return JsonResponse({'hata': 'Sadece POST desteklenir'}, status=405)
     try:
         data = json.loads(request.body)
+        if data.get('giris_tarihi', '') >= data.get('cikis_tarihi', ''):
+            return JsonResponse({'hata': 'Cikis tarihi giris tarihinden sonra olmalidir'}, status=400)
         rez_id = OtelService.rezervasyon_yap(data)
         return JsonResponse({'mesaj': 'Rezervasyon olusturuldu', 'rezervasyon_id': rez_id}, status=201)
     except Exception as e:
