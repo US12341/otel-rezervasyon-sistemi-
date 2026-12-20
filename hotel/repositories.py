@@ -54,7 +54,7 @@ class OtelRepository:
     def checkin_yap(rezervasyon_id, personel_id):
         with connection.cursor() as cursor:
             cursor.execute(
-                "INSERT INTO konaklama (rezervasyon_id, personel_id, gercek_giris_zamani) VALUES (%s, %s, NOW())",
+                "INSERT INTO konaklama (rezervasyon_id, personel_id, gercek_giris_zamani) VALUES (%s, %s, NULL)",
                 [rezervasyon_id, personel_id]
             )
             konaklama_id = cursor.lastrowid

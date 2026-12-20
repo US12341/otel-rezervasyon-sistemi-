@@ -1,9 +1,9 @@
--- trigger tanimlari
-
 DROP TRIGGER IF EXISTS trg_rezervasyon_cakisma_engelle;
 DROP TRIGGER IF EXISTS trg_konaklama_durum_guncelle;
 DROP TRIGGER IF EXISTS trg_rezervasyon_log;
 DROP TRIGGER IF EXISTS trg_odeme_log;
+
+DELIMITER //
 
 CREATE TRIGGER trg_rezervasyon_cakisma_engelle
 BEFORE INSERT ON rezervasyon
@@ -20,7 +20,7 @@ BEGIN
         SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'Hata: Secilen tarihlerde bu oda zaten rezerve edilmis!';
     END IF;
-END;
+END //
 
 CREATE TRIGGER trg_konaklama_durum_guncelle
 AFTER UPDATE ON konaklama
@@ -36,29 +36,31 @@ BEGIN
     IF OLD.gercek_cikis_zamani IS NULL AND NEW.gercek_cikis_zamani IS NOT NULL THEN
         UPDATE oda SET durum = 'temizlikte' WHERE id = v_oda_id;
     END IF;
-END;
+END //
 
 CREATE TRIGGER trg_rezervasyon_log
 AFTER INSERT ON rezervasyon
 FOR EACH ROW
 BEGIN
     INSERT INTO islem_log (tablo_adi, islem_turu, kayit_id, aciklama, tarih)
-    VALUES ('rezervasyon', 'INSERT', NEW.id, CONCAT('Yeni rezervasyon olusturuldu. Oda ID: ', NEW.oda_id, ', Durum: ', NEW.durum), NOW());
-END;
+    VALUES ('rezervasyon', 'INSERT', NEW.id, CONCAT('Yeni rezervasyon. Oda ID: ', NEW.oda_id), NOW());
+END //
 
 CREATE TRIGGER trg_odeme_log
 AFTER INSERT ON odeme
 FOR EACH ROW
 BEGIN
     INSERT INTO islem_log (tablo_adi, islem_turu, kayit_id, aciklama, tarih)
-    VALUES ('odeme', 'INSERT', NEW.id, CONCAT('Odeme alindi. Tutar: ', NEW.tutar, ' TL, Tur: ', NEW.odeme_turu), NOW());
-END;
+    VALUES ('odeme', 'INSERT', NEW.id, CONCAT('Odeme alindi. Tutar: ', NEW.tutar), NOW());
+END //
 
--- stored procedure tanimlari
+DELIMITER ;
 
 DROP PROCEDURE IF EXISTS sp_bos_odalari_getir;
 DROP PROCEDURE IF EXISTS sp_konaklama_toplam_tutar;
 DROP PROCEDURE IF EXISTS sp_aylik_doluluk_ve_gelir;
+
+DELIMITER //
 
 CREATE PROCEDURE sp_bos_odalari_getir(
     IN p_giris_tarihi DATE,
@@ -76,7 +78,7 @@ BEGIN
           WHERE r.durum != 'iptal'
             AND (p_giris_tarihi < r.cikis_tarihi AND p_cikis_tarihi > r.giris_tarihi)
       );
-END;
+END //
 
 CREATE PROCEDURE sp_konaklama_toplam_tutar(
     IN p_konaklama_id BIGINT
@@ -111,7 +113,7 @@ BEGIN
         v_oda_tutari AS oda_tutari,
         v_hizmet_tutari AS ek_hizmet_tutari,
         (v_oda_tutari + v_hizmet_tutari) AS toplam_tutar;
-END;
+END //
 
 CREATE PROCEDURE sp_aylik_doluluk_ve_gelir(
     IN p_yil INT,
@@ -132,9 +134,9 @@ BEGIN
     WHERE YEAR(r.giris_tarihi) = p_yil 
       AND MONTH(r.giris_tarihi) = p_ay
       AND r.durum != 'iptal';
-END;
+END //
 
--- view tanimlari
+DELIMITER ;
 
 CREATE OR REPLACE VIEW vw_bugun_giris_cikis AS
 SELECT 
@@ -170,8 +172,6 @@ FROM oda o
 INNER JOIN oda_tipi ot ON o.oda_tipi_id = ot.id
 LEFT JOIN temizlik_kaydi tk ON o.id = tk.oda_id
 GROUP BY o.id, o.oda_numarasi, o.kat, ot.tip_adi, o.durum;
-
--- performans indeksleri
 
 CREATE INDEX idx_rez_oda_tarih ON rezervasyon (oda_id, giris_tarihi, cikis_tarihi);
 CREATE INDEX idx_odeme_tarih ON odeme (tarih);
