@@ -1,0 +1,325 @@
+{
+  "info": {
+    "name": "Otel Rezervasyon Sistemi API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth (JWT)",
+      "item": [
+        {
+          "name": "Login - Yonetici (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var data = pm.response.json();",
+                  "if (data.token) { pm.collectionVariables.set('token', data.token); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kullanici_adi\": \"admin\",\n  \"sifre\": \"1234\"\n}"
+            },
+            "url": "{{base_url}}/api/login/"
+          }
+        },
+        {
+          "name": "Login - Resepsiyon",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var data = pm.response.json();",
+                  "if (data.token) { pm.collectionVariables.set('token', data.token); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kullanici_adi\": \"resepsiyon\",\n  \"sifre\": \"1234\"\n}"
+            },
+            "url": "{{base_url}}/api/login/"
+          }
+        },
+        {
+          "name": "Login - Misafir (misafir1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var data = pm.response.json();",
+                  "if (data.token) { pm.collectionVariables.set('token', data.token); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kullanici_adi\": \"misafir1\",\n  \"sifre\": \"1234\"\n}"
+            },
+            "url": "{{base_url}}/api/login/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Misafir Islemleri",
+      "item": [
+        {
+          "name": "Oda Tiplerini Listele",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/oda-tipleri/"
+          }
+        },
+        {
+          "name": "Bos Odalari Ara (SP: sp_bos_odalari_getir)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/odalar/bos/?giris=2026-12-29&cikis=2027-01-01"
+          }
+        },
+        {
+          "name": "Rezervasyon Olustur (Tekrar gonderince Cakisma Trigger testi)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"misafir_id\": 1,\n  \"oda_id\": 1,\n  \"giris_tarihi\": \"2026-12-29\",\n  \"cikis_tarihi\": \"2027-01-01\",\n  \"kisi_sayisi\": 2\n}"
+            },
+            "url": "{{base_url}}/api/rezervasyon/olustur/"
+          }
+        },
+        {
+          "name": "Misafir Rezervasyonlari",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/api/misafir/rezervasyonlar/?misafir_id=1"
+          }
+        },
+        {
+          "name": "Rezervasyon Iptal",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"misafir_id\": 1\n}"
+            },
+            "url": "{{base_url}}/api/rezervasyon/1/iptal/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Resepsiyon Islemleri",
+      "item": [
+        {
+          "name": "Bugun Giris Cikis (View: vw_bugun_giris_cikis)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/api/rapor/gunluk-liste/"
+          }
+        },
+        {
+          "name": "Oda ve Temizlik Durumlari (View: vw_oda_durum_temizlik)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/api/rapor/oda-durum/"
+          }
+        },
+        {
+          "name": "Check-in Yap (Trigger: oda -> dolu)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rezervasyon_id\": 208,\n  \"personel_id\": 2\n}"
+            },
+            "url": "{{base_url}}/api/konaklama/checkin/"
+          }
+        },
+        {
+          "name": "Aktif Konaklamalar",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/api/konaklama/aktif/"
+          }
+        },
+        {
+          "name": "Ek Hizmetleri Listele",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/api/ek-hizmetler/"
+          }
+        },
+        {
+          "name": "Konaklamaya Ek Hizmet Ekle",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"konaklama_id\": 186,\n  \"ek_hizmet_id\": 1,\n  \"adet\": 2\n}"
+            },
+            "url": "{{base_url}}/api/konaklama/hizmet-ekle/"
+          }
+        },
+        {
+          "name": "Konaklama Toplam Tutar (SP: sp_konaklama_toplam_tutar)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/api/konaklama/186/tutar/"
+          }
+        },
+        {
+          "name": "Check-out ROLLBACK Testi (Negatif Tutar)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"konaklama_id\": 186,\n  \"tutar\": -50,\n  \"odeme_turu\": \"Kredi Karti\"\n}"
+            },
+            "url": "{{base_url}}/api/konaklama/checkout/"
+          }
+        },
+        {
+          "name": "Check-out COMMIT (Gecerli Tutar)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"konaklama_id\": 186,\n  \"tutar\": 4500,\n  \"odeme_turu\": \"Kredi Karti\"\n}"
+            },
+            "url": "{{base_url}}/api/konaklama/checkout/"
+          }
+        },
+        {
+          "name": "Oda Temizlendi Isaretle",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"personel_id\": 2\n}"
+            },
+            "url": "{{base_url}}/api/oda/1/temizlendi/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Yonetici Islemleri",
+      "item": [
+        {
+          "name": "Aylik Doluluk ve Gelir (SP: sp_aylik_doluluk_ve_gelir)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/api/rapor/aylik-gelir/?yil=2026&ay=10"
+          }
+        },
+        {
+          "name": "Sezon Fiyatlari Listele",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/api/yonetici/sezon-fiyatlari/"
+          }
+        },
+        {
+          "name": "Sezon Fiyati Ekle",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oda_tipi_id\": 1,\n  \"baslangic_tarihi\": \"2027-06-01\",\n  \"bitis_tarihi\": \"2027-09-01\",\n  \"gecelik_fiyat\": 2200\n}"
+            },
+            "url": "{{base_url}}/api/yonetici/sezon-fiyati-ekle/"
+          }
+        },
+        {
+          "name": "Yeni Oda Ekle",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oda_numarasi\": \"505\",\n  \"kat\": 5,\n  \"oda_tipi_id\": 1\n}"
+            },
+            "url": "{{base_url}}/api/yonetici/oda-ekle/"
+          }
+        },
+        {
+          "name": "Sistem Islem Loglari (Son 50)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/api/yonetici/loglar/"
+          }
+        }
+      ]
+    }
+  ]
+}
